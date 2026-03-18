@@ -1,0 +1,6 @@
+node_modules
+*.pdf
+server\uploads
+uploadfailed
+services\uploadfailed
+example
