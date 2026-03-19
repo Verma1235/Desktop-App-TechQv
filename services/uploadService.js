@@ -1,39 +1,53 @@
-const axios = require('axios');
 const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
 const FormData = require('form-data');
-const multer = require('multer');
-const processing = multer({ dest: 'pending/' });
-const uploaded = multer({ dest: 'success/' });
-const failed = multer({ dest: 'uploadfailed/' });
+const { app } = require('electron');
 
+function getUploadFolder() {
+    const folder = path.join(app.getPath('userData'), 'uploadfailed');
+    if (!fs.existsSync(folder)) fs.mkdirSync(folder, { recursive: true });
+    return folder;
+}
 
-
-async function uploadFile(filePath) {
-    const form = new FormData();
-
-    form.append('file', fs.createReadStream(filePath));
-
+async function uploadFile(filePath, apiUrl, log, isRetry = false) {
     try {
-        const res = await axios.post('http://localhost:5000/upload', form, {
-            headers: form.getHeaders()
+        if (!fs.existsSync(filePath)) {
+            return log(`⚠️ File not found: ${filePath}`);
+        }
+
+        const form = new FormData();
+        form.append('file', fs.createReadStream(filePath));
+
+        await axios.post(`${apiUrl}/upload`, form, {
+            headers: form.getHeaders(),
+            timeout: 10000
         });
 
-        console.log("✅ Uploaded:", filePath);
+        log(`✅ Uploaded: ${filePath}`);
+
+        if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+            log(`🗑️ Deleted: ${filePath}`);
+        }
     } catch (err) {
-        console.error("❌ Upload failed:", err.message);
+        log(`❌ Failed: ${filePath}`);
 
-        try {
-            const newForm = new FormData();
-            newForm.append('file', fs.createReadStream(filePath));
+        if (!isRetry) {
+            try {
+                const folder = getUploadFolder();
+                const newName = `${Date.now()}-${path.basename(filePath)}`;
+                const newPath = path.join(folder, newName);
 
-            await axios.post('http://localhost:7000/uploadfailed', newForm, {
-                headers: newForm.getHeaders()
-            });
-
-            console.log("✅ saved failed file locally:", filePath);
-
-        } catch (err) {
-            console.error("❌ unable to save failed file:", err.message);
+                if (fs.existsSync(filePath)) {
+                    fs.renameSync(filePath, newPath);
+                    log(`📦 Saved to pending: ${newPath}`);
+                }
+            } catch (e) {
+                log(`❌ Failed to save pending file: ${e.message}`);
+            }
+        } else {
+            log(`🔁 Retry failed: ${filePath}`);
         }
     }
 }

@@ -4,3 +4,11 @@ server\uploads
 uploadfailed
 services\uploadfailed
 example
+uploads/*
+
+dist/*.blockmap
+dist/*.yml
+dist/*.yaml
+dist/*TechQV Setup 1.1.0.exe
+dist/*TechQV Setup 1.0.1.exe
+dist/*win-unpacked/*

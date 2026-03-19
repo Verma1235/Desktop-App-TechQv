@@ -2,11 +2,18 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { app: electronApp } = require('electron');
 
-const app = express();
+const serverApp = express();
 
-const uploadDir = path.join(__dirname, '../uploads');
+// ✅ Yeh logic check karega ki app "build" hai ya "development" mein
+// Build hone ke baad uploads hamesha 'userData' mein jayenge (Safe)
+// Dev mode mein aapke project folder ke andar 'server/uploads' banega
+const uploadDir = electronApp.isPackaged
+    ? path.join(electronApp.getPath('userData'), 'server/uploads')
+    : path.join(__dirname, 'uploads');
 
+// Folder create karne ka logic
 if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
 }
@@ -20,15 +27,12 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage });
 
-app.post('/upload', upload.single('file'), (req, res) => {
-
-    console.log("📤 Uploaded:", req.file);
-
-    res.json({
-        status: 'success'
-    });
+serverApp.post('/upload', upload.single('file'), (req, res) => {
+    console.log("📤 Uploaded to:", req.file.path);
+    res.json({ status: 'success' });
 });
 
-app.listen(5000, () => {
-    console.log("🟢 Main server running at http://localhost:5000");
+serverApp.listen(9000, () => {
+    console.log("🟢 Server running at http://localhost:9000");
+    console.log("📂 Current Upload Directory:", uploadDir);
 });

@@ -1,27 +1,27 @@
 const express = require('express');
 const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+const { app } = require('electron');
 
-const app = express();
-const upload = multer({ dest: 'uploadfailed/' });
+const serverApp = express();
 
-app.post('/uploadfailed', upload.single('file'), (req, res) => {
-    console.log(req.file);
+// ✅ Safe failed uploads folder
+const failedDir = path.join(app.getPath('userData'), 'uploadfailed');
+if (!fs.existsSync(failedDir)) fs.mkdirSync(failedDir, { recursive: true });
 
-    res.json({ status: 'ok' });
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, failedDir),
+    filename: (req, file, cb) => cb(null, Date.now() + '-' + file.originalname)
 });
-let port = 7000;
-app.listen(port, () => {
-    console.log(`server run at http://localhost:${port}`);
+
+const upload = multer({ storage });
+
+serverApp.post('/uploadfailed', upload.single('file'), (req, res) => {
+    console.log("📦 Failed saved:", req.file);
+    res.json({ status: 'saved_failed', path: req.file.path });
 });
 
-// server run at http://localhost:5000
-// {
-//   fieldname: 'file',
-//   originalname: 'Screenshot (277).png',
-//   encoding: '7bit',
-//   mimetype: 'image/png',
-//   destination: 'uploads/',
-//   filename: '7414dd256e1f90443b4baa4c2f32435e',
-//   path: 'uploads\\7414dd256e1f90443b4baa4c2f32435e',
-//   size: 330706
-// }
+serverApp.listen(7000, () => {
+    console.log("🔴 Failed server running at http://localhost:7000");
+});
